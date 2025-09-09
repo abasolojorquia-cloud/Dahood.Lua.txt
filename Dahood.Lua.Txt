@@ -1,0 +1,67 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- CONFIG
+local KEYBIND = Enum.KeyCode.Q           -- Key to toggle aim assist
+local AIM_STRENGTH = 0.2                 -- 0.1 = slow turn, 1 = snap aim
+local MAX_DISTANCE = 20000                 -- Max distance to lock onto a target
+local MAX_FOV = 100                       -- Max angle from center of screen (degrees)
+
+-- STATE
+local AimAssistEnabled = false
+
+-- Function to get nearest target head within range & FOV
+local function getNearestTargetHead()
+	local closestHead = nil
+	local smallestAngle = MAX_FOV
+	local camPos = Camera.CFrame.Position
+	local camDir = Camera.CFrame.LookVector
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+			local head = player.Character.Head
+			local toHead = (head.Position - camPos)
+			local distance = toHead.Magnitude
+			local dirToHead = toHead.Unit
+
+			local angle = math.deg(math.acos(camDir:Dot(dirToHead)))
+
+			if angle <= smallestAngle and distance <= MAX_DISTANCE then
+				smallestAngle = angle
+				closestHead = head
+			end
+		end
+	end
+
+	return closestHead
+end
+
+-- Toggle aim assist when key is pressed
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+
+	if input.KeyCode == KEYBIND then
+		AimAssistEnabled = not AimAssistEnabled
+		print("[Aim Assist] " .. (AimAssistEnabled and "Enabled" or "Disabled"))
+	end
+end)
+
+-- Update aim assist each frame
+RunService.RenderStepped:Connect(function()
+	if AimAssistEnabled then
+		local targetHead = getNearestTargetHead()
+		if targetHead then
+			local camPos = Camera.CFrame.Position
+			local targetDir = (targetHead.Position - camPos).Unit
+			local currentDir = Camera.CFrame.LookVector
+
+			-- Smoothly move toward target direction
+			local newDir = currentDir:Lerp(targetDir, AIM_STRENGTH)
+			Camera.CFrame = CFrame.new(camPos, camPos + newDir)
+		end
+	end
+end)
